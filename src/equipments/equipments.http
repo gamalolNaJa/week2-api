@@ -1,0 +1,50 @@
+### 1. ดูรายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10)
+GET http://localhost:3000/v1/equipments
+
+### 2. ดูรายการแบบแบ่งหน้าและกรองข้อมูลพร้อมกัน
+GET http://localhost:3000/v1/equipments?page=1&limit=5&type=camera&status=available
+
+### 3. ค้นหาจากชื่ออุปกรณ์ (ไม่แยกพิมพ์เล็ก-ใหญ่)
+GET http://localhost:3000/v1/equipments/search?q=sony
+
+### 4. ดูรายการเดี่ยวตาม ID
+GET http://localhost:3000/v1/equipments/1
+
+### 5. เพิ่มข้อมูลอุปกรณ์ใหม่ (201 Created)
+POST http://localhost:3000/v1/equipments
+Content-Type: application/json
+
+{
+  "name": "Fujifilm X-T5",
+  "type": "camera",
+  "status": "available",
+  "pricePerDay": 950,
+  "year": 2566
+}
+
+### 6. แก้ไขข้อมูลอุปกรณ์ (200 OK)
+PATCH http://localhost:3000/v1/equipments/1
+Content-Type: application/json
+
+{
+  "status": "borrowed",
+  "pricePerDay": 1250
+}
+
+### 7. ลบข้อมูลอุปกรณ์ (204 No Content)
+DELETE http://localhost:3000/v1/equipments/10
+
+### 8. [Error Case 1] ส่ง type ผิดเงื่อนไข (400 Bad Request)
+GET http://localhost:3000/v1/equipments?type=drone
+
+### 9. [Error Case 2] สร้างข้อมูลที่ year หรือ pricePerDay เกินขอบเขต (400 Bad Request)
+POST http://localhost:3000/v1/equipments
+Content-Type: application/json
+
+{
+  "name": "Invalid Gear",
+  "type": "sensor",
+  "status": "available",
+  "pricePerDay": 9999,
+  "year": 2570
+}

@@ -1,0 +1,55 @@
+@baseUrl = http://localhost:3000/v1
+
+### 1. GET รายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10) -> 200
+GET {{baseUrl}}/menus
+
+### 2. GET รายการทั้งหมด พร้อมกรอง shop และ maxPrice พร้อมกัน + Pagination -> 200
+GET {{baseUrl}}/menus?shop=ครัวป้าแดง&maxPrice=60&page=1&limit=10
+
+### 3. GET ค้นหาจากชื่ออาหารและชื่อร้าน (ไม่แยกตัวพิมพ์ใหญ่เล็ก) -> 200
+GET {{baseUrl}}/menus/search?q=cafe
+
+### 4. GET รายตัวตาม id -> 200
+GET {{baseUrl}}/menus/1
+
+### 5. POST สร้างรายการอาหารใหม่ -> 201
+POST {{baseUrl}}/menus
+Content-Type: application/json
+
+{
+  "name": "ข้าวผัดกุ้ง",
+  "shop": "ครัวป้าแดง",
+  "category": "rice",
+  "price": 60,
+  "spicyLevel": 1
+}
+
+### 6. PATCH แก้ไขบางส่วน -> 200
+PATCH {{baseUrl}}/menus/1
+Content-Type: application/json
+
+{
+  "price": 60,
+  "spicyLevel": 4
+}
+
+### 7. DELETE ลบรายการ -> 204
+DELETE {{baseUrl}}/menus/10
+
+### 8. เคสผิด #1: maxPrice ไม่ใช่จำนวนเต็มตั้งแต่ 0 ขึ้นไป -> 400
+GET {{baseUrl}}/menus?maxPrice=-5
+
+### 9. เคสผิด #2: ส่ง category / price / spicyLevel ผิดขอบเขตตอนสร้าง -> 400
+POST {{baseUrl}}/menus
+Content-Type: application/json
+
+{
+  "name": "น้ำอัดลม",
+  "shop": "คาเฟ่โรงอาหาร",
+  "category": "soda",
+  "price": 5,
+  "spicyLevel": 9
+}
+
+### 10. เคสผิด #3: ไม่พบรายการตาม id -> 404
+GET {{baseUrl}}/menus/999

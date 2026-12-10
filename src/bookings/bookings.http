@@ -1,0 +1,55 @@
+@baseUrl = http://localhost:3000/v1
+
+### 1. GET รายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10) -> 200
+GET http://localhost:3000/v1/bookings
+
+### 2. GET รายการทั้งหมด พร้อมกรอง room และ date พร้อมกัน + Pagination -> 200
+GET {{baseUrl}}/bookings?room=R301&date=2026-12-11&page=1&limit=10
+
+### 3. GET ค้นหาจากชื่อผู้จอง (ไม่แยกตัวพิมพ์ใหญ่เล็ก) -> 200
+GET {{baseUrl}}/bookings/search?q=PIMCHANOK
+
+### 4. GET รายตัวตาม id -> 200
+GET {{baseUrl}}/bookings/1
+
+### 5. POST สร้างการจองใหม่ -> 201
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R402",
+  "bookedBy": "Kamonwan Srisai",
+  "date": "2026-12-16",
+  "startHour": 10,
+  "hours": 2
+}
+
+### 6. PATCH แก้ไขบางส่วน -> 200
+PATCH {{baseUrl}}/bookings/1
+Content-Type: application/json
+
+{
+  "startHour": 11,
+  "hours": 1
+}
+
+### 7. DELETE ลบการจอง -> 204
+DELETE {{baseUrl}}/bookings/10
+
+### 8. เคสผิด #1: date ไม่ตรงรูปแบบ YYYY-MM-DD ตอนกรอง -> 400
+GET {{baseUrl}}/bookings?date=11-12-2026
+
+### 9. เคสผิด #2: startHour อยู่นอกช่วง 8..18 ตอนสร้าง -> 400
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R301",
+  "bookedBy": "Somchai Prasert",
+  "date": "2026-12-16",
+  "startHour": 20,
+  "hours": 2
+}
+
+### 10. เคสผิด #3: ไม่พบรายการตาม id -> 404
+GET http://localhost:3000/v1/bookings/999
