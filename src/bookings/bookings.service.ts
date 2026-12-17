@@ -1,74 +1,47 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { BookingItem, INITIAL_BOOKINGS } from './bookings.data.js';
-import { CreateBookingDto, DATE_REGEX, MEETING_ROOMS } from './dto/create-booking.dto.js';
-import { QueryBookingsDto } from './dto/query-bookings.dto.js';
-import { UpdateBookingDto } from './dto/update-booking.dto.js';
+import type {
+  CreateBookingDto,
+  QueryBookingsDto,
+  UpdateBookingDto,
+} from './schemas/booking.schema.js';
 
 @Injectable()
 export class BookingsService {
   private bookings: BookingItem[] = INITIAL_BOOKINGS.map((item) => ({ ...item }));
   private nextId = INITIAL_BOOKINGS.length + 1;
 
-  private parsePositiveInt(raw: string | undefined, defaultValue: number, fieldName: string): number {
-    if (raw === undefined || raw === '') {
-      return defaultValue;
-    }
-    if (!/^\d+$/.test(raw)) {
-      throw new BadRequestException(`${fieldName} must be a positive integer`);
-    }
-    const parsed = Number(raw);
-    if (!Number.isInteger(parsed)) {
-      throw new BadRequestException(`${fieldName} must be an integer`);
-    }
-    return parsed;
-  }
-
-  private validateDateFormat(dateStr: string): void {
-    if (!DATE_REGEX.test(dateStr)) {
-      throw new BadRequestException('date must match YYYY-MM-DD format');
-    }
-    const [year, month, day] = dateStr.split('-').map(Number);
-    const checkDate = new Date(Date.UTC(year, month - 1, day));
-    const isValidCalendarDate =
-      checkDate.getUTCFullYear() === year &&
-      checkDate.getUTCMonth() === month - 1 &&
-      checkDate.getUTCDate() === day;
-
-    if (!isValidCalendarDate) {
-      throw new BadRequestException('date is not a valid calendar date in YYYY-MM-DD format');
+  private enforceEndHourRule(startHour: number, hours: number): void {
+    if (startHour + hours > 20) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
+        errors: [
+          {
+            field: 'hours',
+            message:
+              'เวลาสิ้นสุดการจอง (startHour + hours) ต้องไม่เกิน 20 นาฬิกา',
+          },
+        ],
+      });
     }
   }
 
   findAll(query: QueryBookingsDto) {
-    const page = this.parsePositiveInt(query.page, 1, 'page');
-    if (page < 1) {
-      throw new BadRequestException('page must be greater than or equal to 1');
-    }
-
-    const rawLimit = this.parsePositiveInt(query.limit, 10, 'limit');
-    if (rawLimit < 1) {
-      throw new BadRequestException('limit must be greater than or equal to 1');
-    }
-    const limit = Math.min(rawLimit, 50);
-
-    if (query.room !== undefined && query.room !== '') {
-      if (!MEETING_ROOMS.includes(query.room as (typeof MEETING_ROOMS)[number])) {
-        throw new BadRequestException(`room must be one of: ${MEETING_ROOMS.join(', ')}`);
-      }
-    }
-
-    if (query.date !== undefined && query.date !== '') {
-      this.validateDateFormat(query.date);
-    }
+    const { page, limit, room, date } = query;
 
     let filtered = [...this.bookings];
 
-    if (query.room !== undefined && query.room !== '') {
-      filtered = filtered.filter((item) => item.room === query.room);
+    if (room !== undefined) {
+      filtered = filtered.filter((item) => item.room === room);
     }
 
-    if (query.date !== undefined && query.date !== '') {
-      filtered = filtered.filter((item) => item.date === query.date);
+    if (date !== undefined) {
+      filtered = filtered.filter((item) => item.date === date);
     }
 
     const total = filtered.length;
@@ -87,12 +60,14 @@ export class BookingsService {
     };
   }
 
-  search(q?: string) {
-    const keyword = (q ?? '').trim().toLowerCase();
+  search(q: string) {
+    const keyword = q.trim().toLowerCase();
     if (!keyword) {
       return [...this.bookings];
     }
-    return this.bookings.filter((item) => item.bookedBy.toLowerCase().includes(keyword));
+    return this.bookings.filter((item) =>
+      item.bookedBy.toLowerCase().includes(keyword),
+    );
   }
 
   findOne(id: number): BookingItem {
@@ -104,7 +79,7 @@ export class BookingsService {
   }
 
   create(dto: CreateBookingDto): BookingItem {
-    this.validateDateFormat(dto.date);
+    this.enforceEndHourRule(dto.startHour, dto.hours);
 
     const created: BookingItem = {
       id: this.nextId++,
@@ -120,14 +95,17 @@ export class BookingsService {
 
   update(id: number, dto: UpdateBookingDto): BookingItem {
     const item = this.findOne(id);
-    if (dto.date !== undefined) {
-      this.validateDateFormat(dto.date);
-      item.date = dto.date;
-    }
+    const nextStartHour = dto.startHour ?? item.startHour;
+    const nextHours = dto.hours ?? item.hours;
+
+    this.enforceEndHourRule(nextStartHour, nextHours);
+
+    if (dto.date !== undefined) item.date = dto.date;
     if (dto.room !== undefined) item.room = dto.room;
     if (dto.bookedBy !== undefined) item.bookedBy = dto.bookedBy;
-    if (dto.startHour !== undefined) item.startHour = dto.startHour;
-    if (dto.hours !== undefined) item.hours = dto.hours;
+    item.startHour = nextStartHour;
+    item.hours = nextHours;
+
     return item;
   }
 

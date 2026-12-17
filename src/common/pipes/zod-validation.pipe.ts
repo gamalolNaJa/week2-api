@@ -1,50 +1,33 @@
-// import {
 
-//     PipeTransform,
 
-//     Injectable,
+import {
+  ArgumentMetadata,
+  BadRequestException,
+  Injectable,
+  PipeTransform,
+} from '@nestjs/common';
+import type { ZodType } from 'zod';
 
-//     BadRequestException,
+@Injectable()
+export class ZodValidationPipe implements PipeTransform {
+  constructor(private readonly schema: ZodType) {}
 
-// } from '@nestjs/common';
+  transform(value: unknown, _metadata: ArgumentMetadata) {
+    const result = this.schema.safeParse(value);
 
-// import { ZodSchema } from 'zod';
+    if (!result.success) {
+      const errors = result.error.issues.map((issue) => ({
+        field: issue.path.length > 0 ? issue.path.join('.') : 'body',
+        message: issue.message,
+      }));
 
-// @Injectable()
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
+        errors,
+      });
+    }
 
-// export class ZodValidationPipe implements PipeTransform {
-
-//     constructor(private readonly schema: ZodSchema) { }
-
-//     transform(value: unknown) {
-
-//         const result = this.schema.safeParse(value);
-
-//         if (!result.success) {
-
-//             const errors = result.error.issues.map((issue) => ({
-
-//                 field: issue.path.length > 0 ? issue.path.join('.') : 'body',
-
-//                 message: issue.message,
-
-//             }));
-
-//             throw new BadRequestException({
-
-//                 statusCode: 400,
-
-//                 message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
-
-//                 errors,
-
-//             });
-
-//         }
-
-//         // คืนค่าที่ผ่านการแปลงชนิด (coerce) และตัดเขตข้อมูลส่วนเกินแล้ว
-
-//         return result.data;
-
-//     }
-// }
+    return result.data;
+  }
+}

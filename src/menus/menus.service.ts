@@ -1,59 +1,50 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateMenuDto } from './dto/create-menu.dto.js';
-import { UpdateMenuDto } from './dto/update-menu.dto.js';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { INITIAL_MENUS, MenuItem } from './menus.data.js';
-
-export interface FindAllMenusQuery {
-  shop?: string;
-  maxPrice?: string;
-  page?: string;
-  limit?: string;
-}
+import type {
+  CreateMenuDto,
+  QueryMenusDto,
+  UpdateMenuDto,
+} from './schemas/menus.schemas.js';
 
 @Injectable()
 export class MenusService {
   private menus: MenuItem[] = INITIAL_MENUS.map((item) => ({ ...item }));
   private nextId = INITIAL_MENUS.length + 1;
 
-  private parsePositiveInt(raw: string | undefined, defaultValue: number, fieldName: string): number {
-    if (raw === undefined || raw === '') {
-      return defaultValue;
+  private enforceNonSpicyCategory(
+    category: string,
+    spicyLevel: number,
+  ): number {
+    if (
+      (category === 'drink' || category === 'dessert') &&
+      spicyLevel !== 0
+    ) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
+        errors: [
+          {
+            field: 'spicyLevel',
+            message:
+              "หมวดหมู่ 'drink' หรือ 'dessert' ต้องมี spicyLevel เป็น 0 เท่านั้น",
+          },
+        ],
+      });
     }
-    if (!/^\d+$/.test(raw)) {
-      throw new BadRequestException(`${fieldName} must be a non-negative integer`);
-    }
-    const parsed = Number(raw);
-    if (!Number.isInteger(parsed)) {
-      throw new BadRequestException(`${fieldName} must be an integer`);
-    }
-    return parsed;
+    return spicyLevel;
   }
 
-  findAll(query: FindAllMenusQuery) {
-    const page = this.parsePositiveInt(query.page, 1, 'page');
-    if (page < 1) {
-      throw new BadRequestException('page must be greater than or equal to 1');
-    }
-
-    const rawLimit = this.parsePositiveInt(query.limit, 10, 'limit');
-    if (rawLimit < 1) {
-      throw new BadRequestException('limit must be greater than or equal to 1');
-    }
-    const limit = Math.min(rawLimit, 50);
-
-    let maxPrice: number | undefined;
-    if (query.maxPrice !== undefined) {
-      if (!/^\d+$/.test(query.maxPrice)) {
-        throw new BadRequestException('maxPrice must be an integer greater than or equal to 0');
-      }
-      maxPrice = Number(query.maxPrice);
-    }
+  findAll(query: QueryMenusDto) {
+    const { page, limit, category, maxPrice } = query;
 
     let filtered = [...this.menus];
 
-    if (query.shop !== undefined && query.shop.trim() !== '') {
-      const shopKeyword = query.shop.trim().toLowerCase();
-      filtered = filtered.filter((item) => item.shop.toLowerCase().includes(shopKeyword));
+    if (category !== undefined) {
+      filtered = filtered.filter((item) => item.category === category);
     }
 
     if (maxPrice !== undefined) {
@@ -76,8 +67,8 @@ export class MenusService {
     };
   }
 
-  search(q?: string) {
-    const keyword = (q ?? '').trim().toLowerCase();
+  search(q: string) {
+    const keyword = q.trim().toLowerCase();
     if (!keyword) {
       return [...this.menus];
     }
@@ -97,13 +88,18 @@ export class MenusService {
   }
 
   create(dto: CreateMenuDto): MenuItem {
+    const spicyLevel = this.enforceNonSpicyCategory(
+      dto.category,
+      dto.spicyLevel,
+    );
+
     const created: MenuItem = {
       id: this.nextId++,
       name: dto.name,
       shop: dto.shop,
       category: dto.category,
       price: dto.price,
-      spicyLevel: dto.spicyLevel,
+      spicyLevel,
     };
     this.menus.push(created);
     return created;
@@ -111,11 +107,21 @@ export class MenusService {
 
   update(id: number, dto: UpdateMenuDto): MenuItem {
     const item = this.findOne(id);
+    const nextCategory = dto.category ?? item.category;
+    const nextSpicyLevel =
+      dto.spicyLevel !== undefined ? dto.spicyLevel : item.spicyLevel;
+
+    const enforcedSpicyLevel = this.enforceNonSpicyCategory(
+      nextCategory,
+      nextSpicyLevel,
+    );
+
     if (dto.name !== undefined) item.name = dto.name;
     if (dto.shop !== undefined) item.shop = dto.shop;
-    if (dto.category !== undefined) item.category = dto.category;
+    item.category = nextCategory;
     if (dto.price !== undefined) item.price = dto.price;
-    if (dto.spicyLevel !== undefined) item.spicyLevel = dto.spicyLevel;
+    item.spicyLevel = enforcedSpicyLevel;
+
     return item;
   }
 

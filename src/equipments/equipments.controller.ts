@@ -6,57 +6,78 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import {
-  CreateEquipmentDto,
-  QueryEquipmentDto,
-  UpdateEquipmentDto,
-} from './dto/equipment.dto.js';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { EquipmentsService } from './equipments.service.js';
+import {
+  CreateEquipmentSchema,
+  EquipmentIdSchema,
+  QueryEquipmentsSchema,
+  SearchEquipmentsSchema,
+  UpdateEquipmentSchema,
+  type CreateEquipmentDto,
+  type EquipmentIdDto,
+  type QueryEquipmentsDto,
+  type SearchEquipmentsDto,
+  type UpdateEquipmentDto,
+} from './schemas/equipments.schemas.js';
 
 @Controller({ path: 'equipments', version: '1' })
 export class EquipmentsController {
   constructor(private readonly equipmentsService: EquipmentsService) {}
 
   @Get()
-  findAll(@Query() query: Record<string, unknown>) {
-    const dto = new QueryEquipmentDto(query);
-    return this.equipmentsService.findAll(dto);
+  findAll(
+    @Query(new ZodValidationPipe(QueryEquipmentsSchema))
+    query: QueryEquipmentsDto,
+  ) {
+    return this.equipmentsService.findAll(query);
   }
 
   @Get('search')
-  search(@Query('q') q?: string) {
-    return this.equipmentsService.search(q);
+  async search(
+    @Query(new ZodValidationPipe(SearchEquipmentsSchema))
+    { q }: SearchEquipmentsDto,
+  ) {
+    return { data: await this.equipmentsService.search(q) };
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
+  findOne(
+    @Param(new ZodValidationPipe(EquipmentIdSchema))
+    { id }: EquipmentIdDto,
+  ) {
     return this.equipmentsService.findOne(id);
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() body: unknown) {
-    const dto = new CreateEquipmentDto(body);
+  create(
+    @Body(new ZodValidationPipe(CreateEquipmentSchema))
+    dto: CreateEquipmentDto,
+  ) {
     return this.equipmentsService.create(dto);
   }
 
   @Patch(':id')
   update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() body: unknown,
+    @Param(new ZodValidationPipe(EquipmentIdSchema))
+    { id }: EquipmentIdDto,
+    @Body(new ZodValidationPipe(UpdateEquipmentSchema))
+    dto: UpdateEquipmentDto,
   ) {
-    const dto = new UpdateEquipmentDto(body);
     return this.equipmentsService.update(id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', ParseIntPipe) id: number) {
-    this.equipmentsService.remove(id);
+  async remove(
+    @Param(new ZodValidationPipe(EquipmentIdSchema))
+    { id }: EquipmentIdDto,
+  ): Promise<void> {
+    await this.equipmentsService.remove(id);
   }
 }
